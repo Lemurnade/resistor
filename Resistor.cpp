@@ -3,9 +3,12 @@
 #define TB_IMPL
 #define TB_OPT_ATTR_W 32
 #include "termbox2.h"
-#include <stdlib.h>
-#include <time.h>
+#include <iostream>
+#include <string>
+#include <cstdlib>
+#include <chrono>
 
+int bands[5];
 uintattr_t bandcolors[5];
 const uintattr_t BG_COLOR = 0x1A1A1A;
 const uintattr_t palette[] = {
@@ -30,12 +33,15 @@ const uintattr_t palette_mult[] = {
     0xbababa, //  4: silver
 };
 
+
+
 void draw() {
     tb_clear();
     int w = tb_width();
     int h = tb_height();
     int center_h=(h-1)/2;
-
+    int quartile_1=(center_h-1)/2;
+    int quartile_3=((h-1)/2)+center_h;
     for (int i=0;i<=w;i++) {
         for (int j=0;j<=h;j++) {
             tb_set_cell(i,j,L' ',TB_DEFAULT, BG_COLOR);
@@ -87,10 +93,19 @@ void draw() {
         for (int i=0;i<5; i++) {
             tb_printf(31,center_h-2+i,bandcolors[4],BG_COLOR,"██");
         }
+        if (bands[2]>9) {
+            for (int b=0;b<4;b++) {
+                tb_printf(3, quartile_1+b-2, TB_DEFAULT,BG_COLOR, "Band %d", b+1);
+            }
+        } else {
+            for (int b=0;b<5;b++) {
+                tb_printf(3, quartile_1+b-2, TB_DEFAULT,BG_COLOR, "Band %d", b+1);
+            }
+        }
     } else {
         tb_print(0, 0, TB_DEFAULT,BG_COLOR,"Terminal too small!");
     }
-    tb_printf(2,h-2,TB_DEFAULT, 0x1a1a1a,"(q): Quit | (⏎): Submit | (←→): Choose parameter | (Scroll, j/k): Change value");
+    tb_print(2,h-2,TB_DEFAULT, 0x1a1a1a,"(q): Quit | (⏎): Submit | (←→): Change value | (Scroll, j/k): Change parameter");
     tb_hide_cursor();
     tb_present();
 }
@@ -106,14 +121,19 @@ int main(void) {
 
     int running = 1;
     int intermission = 1;
-    srand((unsigned int)time(NULL));
+    int selected=0;
+    auto seed = std::chrono::high_resolution_clock::now().time_since_epoch().count();
+    std::srand(static_cast<unsigned int>(seed));
     struct tb_event ev;
 
     while (running) {
         if (intermission==1) {
-            int bands[5] = {
-                (rand() % (9 - 1 + 1)) + 1,(rand() % (9 - 0 + 1)) + 0,(rand() % (19 - 0 + 1)) + 0,(rand() % (9 - (-2) + 1)) + (-2),(rand() % (4 - 1 + 1)) + 1
-                };
+            bands[0]=(rand() % (9 - 1 + 1)) + 1;
+            bands[1]=(rand() % (9 - 0 + 1)) + 0;
+            bands[2]=(rand() % (19 - 0 + 1)) + 0;
+            bands[3]=(rand() % (9 - (-2) + 1)) + (-2);
+            bands[4]=(rand() % (4 - 1 + 1)) + 1;
+
             for (int band = 0; band <= 4; band++) {
                 if (band == 2 && bands[2] >= 10) {
                     bandcolors[band] = TB_DEFAULT;
