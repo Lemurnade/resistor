@@ -27,7 +27,7 @@ Start the application (within `resistor/`) by running:
 ./Resistor
 ```
 
-## ⌨Keybindings
+## Keybindings
 
 | Key | Action |
 | :--- | :--- |
