@@ -7,7 +7,9 @@
 #include <string>
 #include <cstdlib>
 #include <chrono>
+#include <iostream>
 
+std::vector<int> history= {};
 double pow(double base, double exp) {
     double res = 1.0;
     long long n = exp;
@@ -82,6 +84,17 @@ std::string parser() {
     } else {
         return "┃ " + trimZeros(std::to_string((bandvals[0]*100+bandvals[1]*10+bandvals[2]) * pow(10.0,(bandvals[3]-2.0)))) + " ± " + BAND_DISPLAY_VALS[4][bandvals[4]];
     }
+}
+void submit(int& intermission, int& pass, int& fail) {
+    if (bandvals[0]==bands[0] && bandvals[1]==bands[1] && (bandvals[2]==bands[2] || (bandvals[2]==-1 && bands[2]>9)) && bandvals[3]-2==bands[3] && bandvals[4]+1==bands[4]) {
+        history.push_back(1);
+        pass+=1;
+    }
+    else {
+        history.push_back(0);
+        fail+=1;
+    }
+    intermission=1;
 }
 void value_up(int select) {
     if (select==0) {
@@ -184,6 +197,16 @@ void draw(int selected) {
         tb_set_cell(w-1,center_h,L'╣',TB_DEFAULT,BG_COLOR);
         tb_printf(1,center_h+1,TB_DEFAULT,BG_COLOR,"     ████████████████████████████");
         tb_printf(1,center_h+2,TB_DEFAULT,BG_COLOR,"     ▜██▛                    ▜██▛");
+        int hist_idx = static_cast<int>(history.size()) -1;
+        for (int i= w-3; i>=2;--i) {
+            if (i>=(w-2)-history.size()) {
+                int color = (history[hist_idx]==1) ? 7 : 4;
+                tb_set_cell(i,1,L'▀', palette[color],BG_COLOR);
+                --hist_idx;
+            } else {
+                tb_set_cell(i,1,L' ', BG_COLOR,BG_COLOR);
+            }
+        }
         //BAND 1
         for (int i=0;i<5; i++) {
             tb_printf(7,center_h-2+i,bandcolors[0],BG_COLOR,"██");
@@ -215,7 +238,7 @@ void draw(int selected) {
             }
         } else {
             for (int b=0;b<5;b++) {
-                tb_printf(4, quartile_1+b-2, TB_DEFAULT,BG_COLOR, "Band %d", b+1);
+                tb_printf(4, quartile_1+b-2, TB_DEFAULT,BG_COLOR, "Band %d:", b+1);
             }
             }
         //band0
@@ -261,6 +284,8 @@ int main(void) {
 
     int running = 1;
     int intermission = 1;
+    int pass=0;
+    int fail=0;
     int selected=0;
     auto seed = std::chrono::high_resolution_clock::now().time_since_epoch().count();
     std::srand(static_cast<unsigned int>(seed));
@@ -287,6 +312,9 @@ int main(void) {
             bandvals[1]=0;
             if (bands[2]>9) {
                 bandvals[2]=-1;
+            }
+            else {
+                bandvals[2]=0;
             }
             bandvals[3]=2;
             bandvals[4]=0;
@@ -316,7 +344,7 @@ int main(void) {
                     selected--;
                 }
             }
-            else if (ev.key==TB_KEY_ARROW_DOWN ) {
+            else if (ev.key==TB_KEY_ARROW_DOWN) {
                 if (selected==4) {
                     selected=0;
                 } else if (selected==1 && bands[2]>9) {
@@ -325,11 +353,14 @@ int main(void) {
                     selected++;
                 }
             }
-            else if (ev.key==TB_KEY_ARROW_LEFT ) {
+            else if (ev.key==TB_KEY_ARROW_LEFT) {
                 value_down(selected);
             }
-            else if (ev.key==TB_KEY_ARROW_RIGHT ) {
+            else if (ev.key==TB_KEY_ARROW_RIGHT) {
                 value_up(selected);
+            }
+            else if (ev.key=TB_KEY_ENTER) {
+                submit(intermission, pass, fail);
             }
         }
         else if (ev.type==TB_EVENT_MOUSE) {
@@ -342,5 +373,6 @@ int main(void) {
         }
 
     tb_shutdown();
+    std::cout << "You ended this session with " << pass << " correct and " << fail << " incorrect.\n";
     return 0;
 }
