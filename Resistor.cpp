@@ -3,12 +3,36 @@
 #define TB_IMPL
 #define TB_OPT_ATTR_W 32
 #include "termbox2.h"
-#include <iostream>
+#include <vector>
 #include <string>
 #include <cstdlib>
 #include <chrono>
 
+double pow(double base, double exp) {
+    double res = 1.0;
+    long long n = exp;
+    if (n<0) {
+        base = 1.0 / base;
+        n=-n;
+    }
+    while (n>0) {
+        if (n&1) res*=base;
+        base *= base;
+        n>>=1;
+    }
+    return res;
+}
+std::string trimZeros(std::string str) {
+    if (str.find('.') != std::string::npos) {
+        str.erase(str.find_last_not_of('0') + 1, std::string::npos);
+        if (str.back() == '.') {
+            str.pop_back();
+        }
+    }
+    return str;
+}
 int bands[5];
+int bandvals[5];
 uintattr_t bandcolors[5];
 const uintattr_t BG_COLOR = 0x1A1A1A;
 const uintattr_t palette[] = {
@@ -33,15 +57,106 @@ const uintattr_t palette_mult[] = {
     0xbababa, //  4: silver
 };
 
+const std::vector<std::vector<std::string>> BAND_DISPLAY_VALS = {
+    {
+        "This should never happen","1","2","3","4","5","6","7","8","9"
+    },
+    {
+        "0","1","2","3","4","5","6","7","8","9"
+    },
+    {
+        "0","1","2","3","4","5","6","7","8","9"
+    },
+    {
+        "0.01","0.1","1","10","100","1,000","10,000","100,000","1,000,000","10,000,000","100,000,000","1,000,000,000"
+    },
+    {
+        "1%","2%","5%","10%"
+    }
+};
+std::string parser() {
+    if (bandvals[1]==0 && bandvals[2]<=0) {
+        return "┃ " + trimZeros(std::to_string(bandvals[0] * pow(10.0,(bandvals[3]-2.0)))) + " ± " + BAND_DISPLAY_VALS[4][bandvals[4]];
+    } else if (bandvals[2]<=0) {
+        return "┃ " + trimZeros(std::to_string((bandvals[0]*10+bandvals[1]) * pow(10.0,(bandvals[3]-2.0)))) + " ± " + BAND_DISPLAY_VALS[4][bandvals[4]];
+    } else {
+        return "┃ " + trimZeros(std::to_string((bandvals[0]*100+bandvals[1]*10+bandvals[2]) * pow(10.0,(bandvals[3]-2.0)))) + " ± " + BAND_DISPLAY_VALS[4][bandvals[4]];
+    }
+}
+void value_up(int select) {
+    if (select==0) {
+        if (bandvals[0]==9) {
+            bandvals[0]=1;
+        } else {
+            bandvals[0]++;
+        }
+    } else if (select==1) {
+        if (bandvals[1]==9) {
+            bandvals[1]=0;
+        } else {
+            bandvals[1]++;
+        }
+    } else if (select==2) {
+        if (bandvals[2]==9) {
+            bandvals[2]=0;
+        } else {
+            bandvals[2]++;
+        }
+    } else if (select==3) {
+        if (bandvals[3]==11) {
+            bandvals[3]=0;
+        } else {
+            bandvals[3]++;
+        }
+    } else if (select==4) {
+        if (bandvals[4]==3) {
+            bandvals[4]=0;
+        } else {
+            bandvals[4]++;
+        }
+    }
+}
+void value_down(int select) {
+    if (select==0) {
+        if (bandvals[0]==1) {
+            bandvals[0]=9;
+        } else {
+            bandvals[0]--;
+        }
+    } else if (select==1) {
+        if (bandvals[1]==0) {
+            bandvals[1]=9;
+        } else {
+            bandvals[1]--;
+        }
+    } else if (select==2) {
+        if (bandvals[2]==0) {
+            bandvals[2]=9;
+        } else {
+            bandvals[2]--;
+        }
+    } else if (select==3) {
+        if (bandvals[3]==0) {
+            bandvals[3]=11;
+        } else {
+            bandvals[3]--;
+        }
+    } else if (select==4) {
+        if (bandvals[4]==0) {
+            bandvals[4]=3;
+        } else {
+            bandvals[4]--;
+        }
+    }
+}
 
-
-void draw() {
+void draw(int selected) {
     tb_clear();
     int w = tb_width();
     int h = tb_height();
     int center_h=(h-1)/2;
     int quartile_1=(center_h-1)/2;
-    int quartile_3=((h-1)/2)+center_h;
+    int quartile_3=3*(h-1)/4;
     for (int i=0;i<=w;i++) {
         for (int j=0;j<=h;j++) {
             tb_set_cell(i,j,L' ',TB_DEFAULT, BG_COLOR);
@@ -93,19 +208,44 @@ void draw() {
         for (int i=0;i<5; i++) {
             tb_printf(31,center_h-2+i,bandcolors[4],BG_COLOR,"██");
         }
+
         if (bands[2]>9) {
             for (int b=0;b<4;b++) {
-                tb_printf(3, quartile_1+b-2, TB_DEFAULT,BG_COLOR, "Band %d", b+1);
+                tb_printf(4, quartile_1+b-2, TB_DEFAULT,BG_COLOR, "Band %d: ", b+1);
             }
         } else {
             for (int b=0;b<5;b++) {
-                tb_printf(3, quartile_1+b-2, TB_DEFAULT,BG_COLOR, "Band %d", b+1);
+                tb_printf(4, quartile_1+b-2, TB_DEFAULT,BG_COLOR, "Band %d", b+1);
             }
+            }
+        //band0
+        tb_print(12,quartile_1-2,TB_DEFAULT,BG_COLOR, BAND_DISPLAY_VALS[0][bandvals[0]].c_str());
+        tb_print(12,quartile_1-1,TB_DEFAULT,BG_COLOR, BAND_DISPLAY_VALS[1][bandvals[1]].c_str());
+        if (bands[2]<=9) {
+            tb_print(12,quartile_1,TB_DEFAULT,BG_COLOR, BAND_DISPLAY_VALS[2][bandvals[2]].c_str());
+            tb_print(12,quartile_1+1,TB_DEFAULT,BG_COLOR, BAND_DISPLAY_VALS[3][bandvals[3]].c_str());
+            tb_print(12,quartile_1+2,TB_DEFAULT,BG_COLOR, BAND_DISPLAY_VALS[4][bandvals[4]].c_str());
         }
+        else {
+            tb_print(12,quartile_1,TB_DEFAULT,BG_COLOR, BAND_DISPLAY_VALS[3][bandvals[3]].c_str());
+            tb_print(12,quartile_1+1,TB_DEFAULT,BG_COLOR, BAND_DISPLAY_VALS[4][bandvals[4]].c_str());
+        }
+        if (bands[2]>9 && selected>=3) {
+            tb_print(2, quartile_1+selected-3, TB_DEFAULT,BG_COLOR,"▶");
+        } else {
+            tb_print(2, quartile_1+selected-2, TB_DEFAULT,BG_COLOR,"▶");
+        }
+
+        tb_print(4, quartile_3-3,TB_DEFAULT,BG_COLOR,"So your answer is:");
+        tb_print(4, quartile_3-1,TB_DEFAULT,BG_COLOR, "┏━━━━━━━━━━━━━━━━━━━━━━┓");
+        tb_set_cell(27,quartile_3,L'┃',TB_DEFAULT,BG_COLOR);
+        tb_print(4, quartile_3,TB_DEFAULT,BG_COLOR, parser().c_str());
+        tb_print(4, quartile_3+1,TB_DEFAULT,BG_COLOR, "┗━━━━━━━━━━━━━━━━━━━━━━┛");
+
+        tb_print(2,h-2,TB_DEFAULT, 0x1a1a1a,"(q): Quit | (⏎): Submit | (↑↓): Change value | (Scroll/←→): Change parameter");
     } else {
         tb_print(0, 0, TB_DEFAULT,BG_COLOR,"Terminal too small!");
     }
-    tb_print(2,h-2,TB_DEFAULT, 0x1a1a1a,"(q): Quit | (⏎): Submit | (←→): Change value | (Scroll, j/k): Change parameter");
     tb_hide_cursor();
     tb_present();
 }
@@ -143,10 +283,17 @@ int main(void) {
                     bandcolors[band] = palette[bands[band] + 2];
                 }
             }
+            bandvals[0]=1;
+            bandvals[1]=0;
+            if (bands[2]>9) {
+                bandvals[2]=-1;
+            }
+            bandvals[3]=2;
+            bandvals[4]=0;
             intermission=0;
         }
 
-        draw();
+        draw(selected);
 
         rc = tb_poll_event(&ev);
         if (rc != TB_OK) {
@@ -160,14 +307,37 @@ int main(void) {
             if (ev.key == TB_KEY_ESC || ev.key == TB_KEY_CTRL_C || ev.ch == 'q') {
                 running = 0;
             }
-            /* else if (ev.key == TB_KEY_ARROW_DOWN || ev.ch == 'j') {
-                scroll++;
-            } else if (ev.key == TB_KEY_ARROW_UP || ev.ch == 'k') {
-                if (scroll > 0) scroll--;
+            else if (ev.key== TB_KEY_ARROW_UP) {
+                if (selected==0) {
+                    selected==4;
+                } else if (selected==3 && bands[2]>9) {
+                    selected=1;
+                } else {
+                    selected--;
+                }
             }
-        } else if (ev.type == TB_EVENT_MOUSE) {
-            if (ev.key == TB_KEY_MOUSE_WHEEL_DOWN) param_up();
-            if (ev.key == TB_KEY_MOUSE_WHEEL_UP) param_down();*/
+            else if (ev.key==TB_KEY_ARROW_DOWN ) {
+                if (selected==4) {
+                    selected=0;
+                } else if (selected==1 && bands[2]>9) {
+                    selected=3;
+                } else {
+                    selected++;
+                }
+            }
+            else if (ev.key==TB_KEY_ARROW_LEFT ) {
+                value_down(selected);
+            }
+            else if (ev.key==TB_KEY_ARROW_RIGHT ) {
+                value_up(selected);
+            }
+        }
+        else if (ev.type==TB_EVENT_MOUSE) {
+                if (ev.key == TB_KEY_MOUSE_WHEEL_UP) {
+                    value_up(selected);
+                } else if (ev.key == TB_KEY_MOUSE_WHEEL_DOWN) {
+                    value_down(selected);
+                }
             }
         }
 
