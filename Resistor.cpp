@@ -337,7 +337,7 @@ int main(void) {
             }
             else if (ev.key== TB_KEY_ARROW_UP) {
                 if (selected==0) {
-                    selected==4;
+                    selected=4;
                 } else if (selected==3 && bands[2]>9) {
                     selected=1;
                 } else {
@@ -359,7 +359,7 @@ int main(void) {
             else if (ev.key==TB_KEY_ARROW_RIGHT) {
                 value_up(selected);
             }
-            else if (ev.key=TB_KEY_ENTER) {
+            else if (ev.key==TB_KEY_ENTER) {
                 submit(intermission, pass, fail);
             }
         }
